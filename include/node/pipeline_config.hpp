@@ -13,18 +13,16 @@ struct PipelineConfig {
     // Pipeline selection
     std::string clustering_algorithm = "grid";
     std::string ground_remover_type = "patchworkpp";
-    std::string estimator_type = "rule_based";
     std::string log_dir = "log_profiler/";
     std::string profile_name = "default";
     bool log_clusters = true;
-    bool log_all_clusters = false;
 
     // Core physical/geometric thresholds
     double sensor_z = -0.52;
     double max_range = 25.0;
     int min_cluster_size = 2;
     int max_cluster_size = 300;
-    int debug_pub_freq = 10;
+    bool remove_duplicate_returns = true;
     bool debug = true;
 
     // Voxel filter config
@@ -64,13 +62,13 @@ struct PipelineConfig {
     // Clusterer: hdbscan
     int hdbscan_min_pts = 5;
     double hdbscan_alpha = 0.02;
+    double hdbscan_max_dist = 0.30;
 
     // Clusterer: voxel
     double voxel_grid_size = 0.02;
 
     // Clusterer: depth
     double depth_theta_thr = 10.0;
-    int depth_num_rings = 32;
 
     // Clusterer: grid
     double grid_resolution = 0.12;
@@ -96,14 +94,17 @@ struct PipelineConfig {
 
     // Deskewing
     bool use_deskewing = true;
+    bool deskew_use_translation = true;
     std::string imu_topic = "/zed/zed_node/imu/data";
     std::string imu_frame = "zed_imu_link";
-    std::vector<double> extrinsic_rotation = {0.999743, 0.0226629, 7.2829e-10, 8.06016e-10, -3.42052e-09, -1.0, -0.0226629, 0.999743, -3.43791e-09};
-    std::vector<double> extrinsic_translation = {0.0543494, -0.0235914, -0.0488917};
-    double roll_deg = -0.4;
+    std::string camera_optical_frame = "zed_left_camera_frame_optical";
+    // Nominal mounting (LiDAR x right, y forward, z up). The calibrated values come from extrinsics.yaml.
+    std::vector<double> extrinsic_rotation = {1.0, 0.0, 0.0, 0.0, 0.0, -1.0, 0.0, 1.0, 0.0};
+    std::vector<double> extrinsic_translation = {0.0, 0.0, 0.0};
+    double roll_deg = 0.0;
     double pitch_deg = 0.0;
     double yaw_deg = 0.0;
-    std::string world_up_axis = "y";
+    std::string world_up_axis = "z";
 };
 
 } // namespace lidar_perception

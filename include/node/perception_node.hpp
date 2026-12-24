@@ -23,15 +23,14 @@ namespace lidar_perception {
  */
 class PerceptionNode : public rclcpp::Node {
 public:
-    EIGEN_MAKE_ALIGNED_OPERATOR_NEW
-    
     explicit PerceptionNode(const rclcpp::NodeOptions& options = rclcpp::NodeOptions());
     ~PerceptionNode() override;
 
 private:
     void initializeParameters();
     void loadParametersToConfig();
-    bool convertAndPreprocess(const sensor_msgs::msg::PointCloud2::SharedPtr& msg);
+    bool convertAndPreprocess(const sensor_msgs::msg::PointCloud2& msg, int64_t clock_offset_ns);
+    void imuCallback(const sensor_msgs::msg::Imu::SharedPtr msg);
     void callback(const sensor_msgs::msg::PointCloud2::SharedPtr msg);
     void saveConfig(const std::string& filepath);
 
@@ -43,7 +42,8 @@ private:
     PipelineConfig config_;
     std::unique_ptr<PerceptionPipeline> pipeline_;
     std::unique_ptr<VisualizationBridge> viz_bridge_;
-    std::unique_ptr<fs_fusion::ClockAligner> clock_aligner_;
+    ClockAligner clock_aligner_;
+    int64_t last_clock_offset_ns_ = 0;
 
     // Main thread local buffers (passed down to the pipeline)
     PointCloudPtr raw_cloud_ptr_{new PointCloud};
@@ -57,7 +57,6 @@ private:
     std::string csv_file_path_;
     std::string config_json_file_path_;
     int frame_counter_ = 0;
-    bool debug_mode_ = false;
 };
 
 } // namespace lidar_perception

@@ -18,8 +18,10 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
   add_compile_options(
     -Wall -Wextra -Wpedantic
     -O3   
-    -ffast-math
-    -DNDEBUG
+    # Do not use -ffast-math here: it turns std::isfinite into "always true" and, on ARM, it breaks
+    # Eigen::Quaternion::conjugate() (the sign mask made of -0.0 is optimised away).
+    -fno-math-errno
+    -fno-trapping-math
   )
 
   # Target the host CPU architecture (AVX2, FMA, SSE4.2, etc. on x86)
@@ -27,7 +29,9 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
   include(CheckCXXCompilerFlag)
   check_cxx_compiler_flag("-march=native" COMPILER_SUPPORTS_MARCH_NATIVE)
   if(COMPILER_SUPPORTS_MARCH_NATIVE)
-    add_compile_options(-march=native)
+    # PCL and patchwork++ are built without AVX. Eigen would otherwise use 32-byte alignment only in this
+    # package, and memory allocated here and freed there (or vice versa) would corrupt the heap.
+    add_compile_options(-march=native -DEIGEN_MAX_ALIGN_BYTES=16)
     message(STATUS "Enabled CPU host-specific vectorization flags (-march=native)")
   endif()
 endif()
@@ -60,6 +64,7 @@ add_library(lidar_perception_component SHARED
   src/node/perception_node.cpp
   src/node/perception_pipeline.cpp
   src/node/visualization_bridge.cpp
+  src/filtering/point_filters.cpp
   src/filtering/bin_based_ground_remover.cpp
   src/filtering/slope_based_ground_remover.cpp
   src/filtering/patchworkpp_ground_remover.cpp
@@ -73,7 +78,8 @@ add_library(lidar_perception_component SHARED
   src/utils/performance_profiler.cpp
   src/utils/cluster_logger.cpp
   src/utils/transform_manager.cpp
-  src/utils/imu_interpolator.cpp
+  src/utils/imu_buffer.cpp
+  src/utils/deskewer.cpp
   src/utils/clock_aligner.cpp
 )
 
@@ -145,8 +151,16 @@ install(DIRECTORY include/
   DESTINATION include/${PROJECT_NAME}
 )
 
-install(DIRECTORY launch/
-  DESTINATION share/${PROJECT_NAME}/launch
+install(DIRECTORY launch config
+  DESTINATION share/${PROJECT_NAME}
 )
+
+if(BUILD_TESTING)
+  find_package(ament_cmake_gtest REQUIRED)
+  foreach(name test_deskewer test_clock_and_buffer test_filters_and_clustering)
+    ament_add_gtest(${name} test/${name}.cpp)
+    target_link_libraries(${name} lidar_perception_component)
+  endforeach()
+endif()
 
 ament_package()

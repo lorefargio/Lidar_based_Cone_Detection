@@ -21,6 +21,13 @@
   <depend>tf2_eigen</depend>
   <depend>geometry_msgs</depend>
 
+  <exec_depend>python3-yaml</exec_depend>
+  <exec_depend>foxglove_bridge</exec_depend>
+  <!-- Provides extrinsics.yaml. Without it the node falls back to the nominal mounting. -->
+  <exec_depend>lidar_camera_calibration</exec_depend>
+
+  <test_depend>ament_cmake_gtest</test_depend>
+
   <export>
     <build_type>ament_cmake</build_type>
   </export>

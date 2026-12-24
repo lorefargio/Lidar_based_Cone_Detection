@@ -3,6 +3,10 @@
 
 namespace lidar_perception {
 
+namespace {
+constexpr std::size_t kMaxQueue = 3;
+}
+
 VisualizationBridge::VisualizationBridge(rclcpp::Node* node) {
     pub_markers_ = node->create_publisher<visualization_msgs::msg::MarkerArray>("/perception/cones_vis", rclcpp::SensorDataQoS());
     pub_cones_ = node->create_publisher<sensor_msgs::msg::PointCloud2>("/perception/cones", rclcpp::SensorDataQoS());
@@ -36,13 +40,11 @@ void VisualizationBridge::enqueue(
     const std::vector<Cone>& final_cones,
     const PipelineConfig& config) {
 
-    std::lock_guard<std::mutex> lock(mutex_);
-    debug_mode_ = config.debug;
-    
+    const bool debug = config.debug;
     auto viz_data = std::make_unique<VizData>();
     viz_data->header = header;
     
-    if (debug_mode_ && processing_cloud) {
+    if (debug && processing_cloud) {
         viz_data->cloud_viz.reset(new PointCloud(*processing_cloud));
     }
     viz_data->cones_cloud.reset(new PointCloud);
@@ -60,7 +62,7 @@ void VisualizationBridge::enqueue(
         *(viz_data->obstacles_cloud) += *cluster;
     }
     
-    if (debug_mode_) {
+    if (debug) {
         auto markers = std::make_unique<visualization_msgs::msg::MarkerArray>();
         markers->markers.reserve(final_cones.size() * 2 + 2);
 
@@ -125,6 +127,8 @@ void VisualizationBridge::enqueue(
         PointT p_out;
         p_out.x = cone.x; p_out.y = cone.y; p_out.z = cone.z;
         p_out.intensity = cone.range;
+        p_out.timestamp = rclcpp::Time(header.stamp).seconds();
+        p_out.ring = 0;
         viz_data->cones_cloud->push_back(p_out);
         
         if (cone.cloud) {
@@ -136,9 +140,12 @@ void VisualizationBridge::enqueue(
         cone_id++;
     }
     
-    queue_.push_back(std::move(viz_data));
-    
-    if (queue_.size() > 100) queue_.pop_front();
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        queue_.push_back(std::move(viz_data));
+        // Stale detections are worse than missing ones: keep only what the worker can still publish in time.
+        while (queue_.size() > kMaxQueue) queue_.pop_front();
+    }
     cv_.notify_one();
 }
 
@@ -159,11 +166,11 @@ void VisualizationBridge::workerLoop() {
 
         if (!data) continue;
 
-        if (data->markers && debug_mode_) {
+        if (data->markers) {
             pub_markers_->publish(std::move(data->markers));
         }
 
-        if (data->cloud_viz && debug_mode_) {
+        if (data->cloud_viz) {
             auto msg = std::make_unique<sensor_msgs::msg::PointCloud2>();
             pcl::toROSMsg(*(data->cloud_viz), *msg);
             msg->header = data->header;

@@ -1,4 +1,5 @@
 #pragma once
+#include <string>
 #define PCL_NO_PRECOMPILE
 #include <pcl/point_cloud.h>
 #include <pcl/point_types.h>
@@ -85,13 +86,13 @@ namespace lidar_perception {
      * @brief Perceptual primitive representing a validated object.
      */
     struct Cone {
-        float x, y, z;        
-        float range;          
-        float bearing;        
-        ConeColor color;      
-        float confidence;     
-        float height;         
+        float x = 0.0f, y = 0.0f, z = 0.0f;
+        float range = 0.0f;
+        float bearing = 0.0f;
+        ConeColor color = ConeColor::UNKNOWN;
+        float confidence = 0.0f;
+        float height = 0.0f;
         PointCloudPtr cloud;  
         ClusterFeatures features; 
     };
-    } // namespace lidar_perception
+} // namespace lidar_perception

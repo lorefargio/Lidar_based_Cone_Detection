@@ -1,70 +1,72 @@
-#ifndef LIDAR_CAMERA_FUSION_NODE_TRANSFORM_MANAGER_HPP_
-#define LIDAR_CAMERA_FUSION_NODE_TRANSFORM_MANAGER_HPP_
+#pragma once
 
-#include <rclcpp/rclcpp.hpp>
-#include <tf2_ros/transform_listener.h>
-#include <tf2_ros/buffer.h>
-#include <Eigen/Dense>
-#include <string>
+#include <Eigen/Core>
+#include <Eigen/Geometry>
+#include <cstdint>
 #include <memory>
+#include <optional>
+#include <string>
 #include <vector>
 
-namespace fs_fusion {
+#include <rclcpp/rclcpp.hpp>
+#include <tf2_ros/buffer.h>
+#include <tf2_ros/transform_listener.h>
+
+#include "utils/deskewer.hpp"
+
+namespace lidar_perception {
 
 /**
  * @class TransformManager
- * @brief Manages spatial transformations, sensor extrinsics correction, and linear velocity estimation.
+ * @brief TF access needed by the deskewing stage: vehicle pose, velocity and IMU mounting.
+ *
+ * Lookups that cannot be answered return std::nullopt. No function silently replaces a missing
+ * transform with the identity or a pose from the future with the latest one.
  */
 class TransformManager {
 public:
     /**
-     * @brief Constructor that initializes calibration parameters and TF2 listeners.
+     * @param rot,trans LiDAR -> camera optical extrinsics (row-major 3x3 and metres), p_cam = R p_lidar + t.
+     * @param roll_deg,pitch_deg,yaw_deg Manual correction applied on the LiDAR side: R = R_ext * Rz Ry Rx.
      */
     TransformManager(const rclcpp::Clock::SharedPtr& clock,
                      const std::vector<double>& rot,
                      const std::vector<double>& trans,
-                     double roll_deg, double pitch_deg, double yaw_deg);
+                     double roll_deg, double pitch_deg, double yaw_deg,
+                     const std::string& camera_optical_frame);
 
-    ~TransformManager() = default;
+    /// Adds the LiDAR extrinsics and, only where the ZED wrapper does not publish them, the ZED static links.
+    void ensureStaticTransforms(const std::string& lidar_frame);
 
-    /**
-     * @brief Computes rotation matrix from roll, pitch, and yaw Euler angles.
-     */
-    Eigen::Matrix3d getEulerRotationMatrix(double roll_rad, double pitch_rad, double yaw_rad);
+    /// "odom" if it exists, otherwise "map".
+    std::string worldFrame() const;
 
-    /**
-     * @brief Injects standard coordinate frames into TF2 buffer as dynamic fallbacks.
-     */
-    void injectStaticTFs(const rclcpp::Time& now, const std::string& lidar_frame_id = "hesai_40");
+    /// LiDAR orientation at ts_ns or, if TF has not got there yet, at the latest instant available.
+    std::optional<StampedRotation> lookupRotation(const std::string& world_frame, const std::string& lidar_frame, uint64_t ts_ns) const;
 
     /**
-     * @brief Thread-safe transform lookup with zero-latency fallbacks.
+     * @brief Least-squares velocity of the LiDAR origin over 100 ms of poses that TF really has.
+     *        The window is centred on ts_ns, or ends at the latest pose if that is not possible.
      */
-    Eigen::Matrix4d lookupTransformSafe(const std::string& target, const std::string& source, uint64_t ts_ns);
+    std::optional<StampedVelocity> estimateVelocity(const std::string& world_frame, const std::string& lidar_frame, uint64_t ts_ns) const;
 
     /**
-     * @brief Performs a 5-point symmetric local polynomial sliding window linear regression to estimate linear velocity.
-     * @param ts_ns Target timestamp in nanoseconds.
-     * @param world_frame Name of target coordinate frame.
-     * @param body_frame Name of source coordinate frame.
-     * @return Estimated linear velocity vector.
+     * @brief Pose of the IMU in the LiDAR frame.
+     * @param[out] exact false if the IMU frame is not in TF and the left camera frame is used instead
+     *             (same orientation, about 2 cm away on a ZED 2i).
      */
-    Eigen::Vector3d estimateLinearVelocity(uint64_t ts_ns, const std::string& world_frame, const std::string& body_frame);
-
-    const Eigen::Matrix4d& getLidarToCameraOpt() const;
-    const Eigen::Matrix3d& getRotExt() const;
-    const Eigen::Vector3d& getTransExt() const;
-    const std::shared_ptr<tf2_ros::Buffer>& getTfBuffer() const;
+    std::optional<Eigen::Isometry3d> lookupImuExtrinsics(const std::string& lidar_frame, const std::string& imu_frame, bool& exact) const;
 
 private:
+    std::optional<Eigen::Isometry3d> lookup(const std::string& target, const std::string& source,
+                                            const rclcpp::Time& time, uint64_t* stamp_ns = nullptr) const;
+    void addStaticIfMissing(const std::string& parent, const std::string& child, const Eigen::Isometry3d& T);
+
     std::shared_ptr<tf2_ros::Buffer> tf_buffer_;
     std::shared_ptr<tf2_ros::TransformListener> tf_listener_;
-    
-    Eigen::Matrix3d R_ext_;
-    Eigen::Vector3d t_ext_;
-    Eigen::Matrix4d T_lidar_to_camera_opt_;
+    rclcpp::Clock::SharedPtr clock_;
+    Eigen::Isometry3d T_camera_lidar_ = Eigen::Isometry3d::Identity();
+    std::string camera_optical_frame_;
 };
 
-} // namespace fs_fusion
-
-#endif // LIDAR_CAMERA_FUSION_NODE_TRANSFORM_MANAGER_HPP_
+} // namespace lidar_perception

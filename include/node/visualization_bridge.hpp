@@ -61,7 +61,6 @@ private:
     std::mutex mutex_;
     std::condition_variable cv_;
     bool stop_thread_ = false;
-    bool debug_mode_ = true;
 };
 
 } // namespace lidar_perception

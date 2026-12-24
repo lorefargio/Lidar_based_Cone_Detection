@@ -12,7 +12,8 @@
 #include "clustering/clusterer_interface.hpp"
 #include "estimation/cone_estimator.hpp"
 #include "utils/transform_manager.hpp"
-#include "utils/imu_interpolator.hpp"
+#include "utils/deskewer.hpp"
+#include "utils/imu_buffer.hpp"
 #include "utils/performance_profiler.hpp"
 #include "utils/cluster_logger.hpp"
 
@@ -24,16 +25,13 @@ namespace lidar_perception {
  */
 class PerceptionPipeline {
 public:
-    PerceptionPipeline();
-    ~PerceptionPipeline();
-
     /**
      * @brief Initialize all pipeline stages using factories and parameters.
      */
     void initialize(const PipelineConfig& config, const rclcpp::Clock::SharedPtr& clock);
 
     /**
-     * @brief Runs the complete perception pipeline sequentially.
+     * @brief Runs the complete perception pipeline on a cloud already cleaned by preProcess().
      */
     std::vector<Cone> run(
         PointCloudPtr& input_cloud, 
@@ -47,18 +45,19 @@ public:
         PointCloudPtr& ground_out,
         std::vector<PointCloudPtr>& merged_clusters_out);
 
-    void preProcess(const PointCloudPtr& cloud, const PipelineConfig& config);
+    /// Range crop, invalid point removal and dual-return de-duplication.
+    static void preProcess(PointCloud& cloud, const PipelineConfig& config);
 
-    // Module accessors for IMU data injection
-    fs_fusion::ImuInterpolator* getImuInterpolator() { return imu_interpolator_.get(); }
-    fs_fusion::TransformManager* getTransformManager() { return tf_manager_.get(); }
+    /// Null when deskewing is disabled.
+    ImuBuffer* getImuBuffer() { return imu_buffer_.get(); }
 
 private:
-    
+    void updateImuExtrinsics(const std::string& frame_id, const PipelineConfig& config);
+
     void performDeskewing(
         uint64_t target_ts_ns, 
         const std::string& frame_id, 
-        PointCloudPtr& processing_cloud, 
+        PointCloud& cloud, 
         const PipelineConfig& config, 
         PerformanceProfiler* profiler);
         
@@ -66,13 +65,6 @@ private:
         const PointCloudPtr& obstacles_cloud, 
         std::vector<PointCloudPtr>& merged_clusters, 
         const PipelineConfig& config, 
-        PerformanceProfiler* profiler);
-        
-    void estimateCones(
-        const std::vector<PointCloudPtr>& merged_clusters, 
-        std::vector<Cone>& candidate_cones, 
-        int frame_counter, 
-        ClusterLogger* cluster_logger, 
         PerformanceProfiler* profiler);
         
     void aggregateDuplicates(
@@ -84,10 +76,11 @@ private:
     std::unique_ptr<GroundRemoverInterface> ground_remover_;
     std::unique_ptr<ClustererInterface> clusterer_;
     std::unique_ptr<ConeEstimator> estimator_;
-    std::unique_ptr<fs_fusion::TransformManager> tf_manager_;
-    std::unique_ptr<fs_fusion::ImuInterpolator> imu_interpolator_;
-
-    Eigen::Vector3d g_world_;
+    std::unique_ptr<TransformManager> tf_manager_;
+    std::unique_ptr<ImuBuffer> imu_buffer_;
+    Deskewer deskewer_;
+    bool imu_extrinsics_ready_ = false;
+    bool imu_extrinsics_exact_ = false;
 };
 
 } // namespace lidar_perception
