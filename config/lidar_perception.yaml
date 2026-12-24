@@ -1,0 +1,86 @@
+# Default parameters of the LiDAR perception node. Every key is also a launch argument of
+# production_ready.launch.py, e.g. clustering_algorithm:=dbscan
+# The LiDAR-camera extrinsics are NOT here: see extrinsics.yaml in lidar_camera_calibration.
+/**:
+  ros__parameters:
+    # Pipeline selection
+    clustering_algorithm: grid          # grid, euclidean, depth, dbscan, hdbscan, voxel
+    ground_remover_type: patchworkpp    # patchworkpp, slope_based, bin_based
+
+    # Geometry
+    sensor_z: -0.52                     # ground height in the LiDAR frame (m)
+    max_range: 25.0
+    remove_duplicate_returns: true      # drops identical returns of the dual-return mode
+    min_cluster_size: 2
+    max_cluster_size: 300
+
+    # Ground removal: Patchwork++
+    pw_num_iter: 3
+    pw_th_dist: 0.02
+    pw_th_seeds: 0.02
+    pw_th_dist_v: 0.1
+    pw_th_seeds_v: 0.02
+    pw_min_range: 0.5
+    pw_uprightness_thr: 0.707
+    pw_enable_RNR: true
+    pw_enable_TGR: true
+    # Ground removal: slope based
+    slope_max_slope: 0.08
+    slope_max_z_diff: 0.05
+    slope_initial_threshold: 0.05
+    slope_segments: 360
+    # Ground removal: bin based
+    bin_local_threshold: 0.02
+    bin_hard_cutoff: -0.47
+    bin_segments: 500
+    bin_bins: 500
+    # Optional voxel filter on the obstacle cloud
+    use_voxel_filter: false
+    voxel_size: 0.02
+
+    # Clustering
+    grid_resolution: 0.12
+    euclidean_tolerance: 0.35
+    dbscan_eps: 0.30
+    dbscan_min_pts: 3
+    hdbscan_min_pts: 5
+    hdbscan_alpha: 0.02
+    hdbscan_max_dist: 0.30
+    voxel_grid_size: 0.02
+    depth_theta_thr: 10.0
+
+    # Cone classification
+    pca_max_linearity: 0.88
+    pca_max_planarity: 0.8
+    pca_min_scatter: 0.02
+    pca_min_verticality: 0.65
+    rule_min_height: 0.10
+    rule_max_height: 0.80
+    rule_base_min_width: 0.10
+    rule_max_width: 0.50
+    rule_dynamic_width_decay: 0.005
+    rule_min_points_at_10m: 5
+    rule_min_points_cap: 60
+    rule_min_intensity: 5.0
+
+    # Merging
+    merge_dist: 0.25
+    tracking_match_dist: 0.45
+
+    # Deskewing
+    use_deskewing: true
+    deskew_use_translation: true        # false: compensate the rotation only
+    imu_topic: /zed/zed_node/imu/data
+    imu_frame: zed_imu_link
+    camera_optical_frame: zed_left_camera_frame_optical
+    world_up_axis: "z"                  # odom/map are z-up (REP 103)
+    # Manual correction on top of the extrinsics (deg). Keep at zero after a calibration.
+    roll_deg: 0.0
+    pitch_deg: 0.0
+    yaw_deg: 0.0
+
+    # Diagnostics
+    debug: false                        # markers and full cloud for visualisation
+    log_clusters: false
+    log_dir: log_profiler/
+    profile_name: default
