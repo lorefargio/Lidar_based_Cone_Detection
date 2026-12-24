@@ -28,7 +28,8 @@ def load_data():
     for file in json_files:
         with open(file, 'r') as f:
             data = json.load(f)
-            algo_full_name = data['metadata']['algorithm']
+            # Named after the file: two runs with the same algorithms must not be mixed
+            algo_full_name = os.path.basename(file)[len('profiler_'):-len('.json')]
             
             df = pd.DataFrame(data['raw_frames'])
             df['algorithm'] = algo_full_name
