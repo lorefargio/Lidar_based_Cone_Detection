@@ -26,6 +26,7 @@ void PerceptionPipeline::initialize(const PipelineConfig& config, const rclcpp::
     est_cfg.min_points_cap = config.rule_min_points_cap;
     est_cfg.min_intensity = static_cast<float>(config.rule_min_intensity);
     est_cfg.max_linearity = static_cast<float>(config.pca_max_linearity);
+    est_cfg.max_linearity_large = static_cast<float>(config.pca_max_linearity_large);
     est_cfg.max_planarity = static_cast<float>(config.pca_max_planarity);
     est_cfg.min_scatter = static_cast<float>(config.pca_min_scatter);
     est_cfg.min_verticality = static_cast<float>(config.pca_min_verticality);
@@ -94,6 +95,14 @@ std::vector<Cone> PerceptionPipeline::run(
 
         if (cone.confidence > 0.5f) {
             candidate_cones.push_back(cone);
+        } else {
+            for (auto& half : estimator_->split(cone, merged_clusters_out[i])) {
+                half.split_id = static_cast<int>(i) + 1;
+                half.features.frame_id = frame_counter;
+                half.features.cluster_id = static_cast<int>(i);
+                if (cluster_logger) cluster_logger->addCluster(half.features);
+                candidate_cones.push_back(half);
+            }
         }
     }
     if (profiler) profiler->stopTimer("estimation");
@@ -265,7 +274,8 @@ void PerceptionPipeline::aggregateDuplicates(
 
         for (size_t j = i + 1; j < candidate_cones.size(); ++j) {
             if (candidate_merged[j]) continue;
-            
+            if (candidate_cones[i].split_id != 0 && candidate_cones[i].split_id == candidate_cones[j].split_id) continue;
+
             float dist_sq = (candidate_cones[i].x - candidate_cones[j].x)*(candidate_cones[i].x - candidate_cones[j].x) +
                             (candidate_cones[i].y - candidate_cones[j].y)*(candidate_cones[i].y - candidate_cones[j].y);
             

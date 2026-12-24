@@ -93,6 +93,7 @@ namespace lidar_perception {
         float confidence = 0.0f;
         float height = 0.0f;
         PointCloudPtr cloud;  
+        int split_id = 0;  ///< Same non-zero value: cones separated on purpose, not duplicates of each other.
         ClusterFeatures features; 
     };
 } // namespace lidar_perception

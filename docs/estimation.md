@@ -73,6 +73,27 @@ $$
 
 where $`I_{\text{threshold}}`$ is the minimum allowed intensity (`rule_min_intensity`). This effectively separates cones from dark objects, ground clutter, or non-reflective barriers.
 
+### 2.3 Large Orange Cones
+A large orange cone is 0.5 m high and its visible part about 0.2 m wide: its linearity is 0.88-0.92, above the limit that
+rejects posts and legs. Objects of that size use `pca_max_linearity_large` instead. With one limit for every object, no large
+cone closer than 9 m was detected in the April bag.
+
+### 2.4 Touching Cones
+A fallen cone that touches a standing one gives a single cluster, about 0.47 m wide and 0.28 m high, with a horizontal main
+axis: the verticality check rejects both. `ConeEstimator::split()` divides these clusters in two (2-means on the ground
+plane) and keeps the halves that pass all the checks above and look like an upright cone. The fallen cone usually does not
+pass: its position comes from the camera, in `lidar_camera_fusion`.
+
+| Cones with a class closer than 9 m, April bag | Before | After |
+| :--- | :---: | :---: |
+| Large orange, seen by the LiDAR | 0 / 32 | 32 / 32 |
+| Yellow | 676 / 744 | 735 / 745 |
+| Blue | 136 / 147 | 141 / 147 |
+| Fallen | 0 / 17 | 1 / 17 |
+
+The two rules add 280 detections inside the image and within 20 m: the camera confirms 257 of them. The limits were chosen on this
+same bag. On the skidpad bag they add 12 detections out of about 10000.
+
 ---
 
 ## 3. Spatial Aggregation & Duplicate Suppression

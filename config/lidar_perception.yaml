@@ -50,7 +50,8 @@
     depth_theta_thr: 10.0
 
     # Cone classification
-    pca_max_linearity: 0.88
+    pca_max_linearity: 0.88             # rejects posts and legs
+    pca_max_linearity_large: 0.94       # for objects with the size of a large orange cone, slender by design
     pca_max_planarity: 0.8
     pca_min_scatter: 0.02
     pca_min_verticality: 0.65

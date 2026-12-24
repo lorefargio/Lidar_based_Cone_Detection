@@ -12,6 +12,20 @@
 
 namespace lidar_perception {
 
+namespace {
+// Large orange cone: 0.505 m high, 0.285 m base
+bool hasLargeConeSize(const ClusterFeatures& f) {
+    return f.height >= 0.40f && f.height <= 0.56f && f.width_max <= 0.32f && f.point_count >= 20;
+}
+
+// Two standard cones side by side: 0.325 m high, 0.228 m base
+constexpr float kPairMinWidth = 0.35f, kPairMaxWidth = 0.80f;
+constexpr float kPairMinHeight = 0.20f, kPairMaxHeight = 0.36f;
+constexpr int kPairMinPoints = 20;
+constexpr float kConeMaxWidth = 0.32f;
+constexpr float kConeMinVerticality = 0.85f;
+} // namespace
+
 ConeEstimator::ConeEstimator() : config_(Config()) {}
 
 ConeEstimator::ConeEstimator(const Config& config) : config_(config) {}
@@ -70,7 +84,8 @@ Cone ConeEstimator::estimate(const PointCloudPtr& cluster) {
     }
 
     // PCA Features (Shape) - Relaxed thresholds for better stability
-    if (features.linearity > (config_.max_linearity)) {
+    const float max_linearity = hasLargeConeSize(features) ? std::max(config_.max_linearity, config_.max_linearity_large) : config_.max_linearity;
+    if (features.linearity > max_linearity) {
         cone.features.rejection_reason = "PCA_LINEARITY";
         return cone;
     }
@@ -119,6 +134,47 @@ Cone ConeEstimator::estimate(const PointCloudPtr& cluster) {
     cone.color = ConeColor::UNKNOWN;
     
     return cone;
+}
+
+std::vector<Cone> ConeEstimator::split(const Cone& rejected, const PointCloudPtr& cluster) {
+    std::vector<Cone> cones;
+    const ClusterFeatures& f = rejected.features;
+    if ((f.rejection_reason != "VERTICALITY" && f.rejection_reason != "WIDTH_LIMIT") || f.point_count < kPairMinPoints ||
+        f.width_max < kPairMinWidth || f.width_max > kPairMaxWidth || f.height < kPairMinHeight || f.height > kPairMaxHeight) return cones;
+
+    // 2-means on the ground plane, starting from the ends of the longest side
+    const auto& points = cluster->points;
+    const auto [x_min, x_max] = std::minmax_element(points.begin(), points.end(), [](const PointT& a, const PointT& b) { return a.x < b.x; });
+    const auto [y_min, y_max] = std::minmax_element(points.begin(), points.end(), [](const PointT& a, const PointT& b) { return a.y < b.y; });
+    const bool along_x = x_max->x - x_min->x > y_max->y - y_min->y;
+    Eigen::Vector2f centers[2] = {(along_x ? *x_min : *y_min).getVector3fMap().head<2>(), (along_x ? *x_max : *y_max).getVector3fMap().head<2>()};
+    std::vector<int> side(points.size(), -1);
+    for (int iteration = 0; iteration < 10; ++iteration) {
+        Eigen::Vector2f sums[2] = {Eigen::Vector2f::Zero(), Eigen::Vector2f::Zero()};
+        int counts[2] = {0, 0};
+        bool changed = false;
+        for (size_t i = 0; i < points.size(); ++i) {
+            const Eigen::Vector2f p(points[i].x, points[i].y);
+            const int s = (p - centers[1]).squaredNorm() < (p - centers[0]).squaredNorm();
+            changed |= s != side[i];
+            side[i] = s;
+            sums[s] += p;
+            ++counts[s];
+        }
+        if (!changed || counts[0] == 0 || counts[1] == 0) break;
+        for (int s = 0; s < 2; ++s) centers[s] = sums[s] / static_cast<float>(counts[s]);
+    }
+
+    for (int s = 0; s < 2; ++s) {
+        PointCloudPtr half(new PointCloud);
+        for (size_t i = 0; i < points.size(); ++i) {
+            if (side[i] == s) half->push_back(points[i]);
+        }
+        Cone cone = estimate(half);
+        if (cone.confidence > 0.5f && cone.features.height >= kPairMinHeight && cone.features.width_max <= kConeMaxWidth &&
+            cone.features.verticality >= kConeMinVerticality) cones.push_back(cone);
+    }
+    return cones;
 }
 
 ClusterFeatures ConeEstimator::extractFeatures(const PointCloudPtr& cluster) {

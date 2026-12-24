@@ -75,6 +75,7 @@ struct PipelineConfig {
 
     // Estimator parameters
     double pca_max_linearity = 0.88;
+    double pca_max_linearity_large = 0.94;
     double pca_max_planarity = 0.8;
     double pca_min_scatter = 0.02;
     double pca_min_verticality = 0.65;

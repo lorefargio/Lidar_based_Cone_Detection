@@ -4,6 +4,7 @@
 #include <limits>
 
 #include "clustering/clusterer_factory.hpp"
+#include "estimation/cone_estimator.hpp"
 #include "filtering/point_filters.hpp"
 #include "utils/point_time_reader.hpp"
 
@@ -91,3 +92,68 @@ TEST_P(Clustering, SeparatesCones) {
 }
 
 INSTANTIATE_TEST_SUITE_P(All, Clustering, ::testing::Values("grid", "euclidean", "dbscan", "hdbscan", "depth"));
+
+namespace {
+/// Visible side of a cone lying on the ground: the base, 0.23 m wide, at (bx, y) and the tip 0.32 m to the right.
+void addFallenCone(PointCloud& cloud, float bx, float y) {
+    for (float along = 0.0f; along <= 0.32f; along += 0.025f) {
+        const float radius = 0.115f * (1.0f - along / 0.4f);
+        for (int k = 0; k <= 4; ++k) {
+            const float a = M_PI * k / 4.0f;
+            cloud.push_back(point(bx + along, y - radius * std::sin(a), -0.40f - radius * std::cos(a)));
+        }
+    }
+}
+
+/// Visible side of an upright cone with the tip on the axis.
+void addUprightCone(PointCloud& cloud, float cx, float cy, float base_radius, float height) {
+    for (float z = 0.02f; z <= height; z += 0.04f) {
+        const float radius = base_radius * (1.0f - 0.8f * z / height);
+        for (int k = 0; k <= 6; ++k) {
+            const float a = M_PI * k / 6.0f;
+            cloud.push_back(point(cx + radius * std::cos(a), cy - radius * std::sin(a), -0.52f + z));
+        }
+    }
+}
+
+ConeEstimator::Config nodeConfig() {
+    ConeEstimator::Config c;
+    c.max_linearity = 0.88f; c.max_height = 0.8f; c.max_width = 0.5f; c.min_points_at_10m = 5;
+    return c;
+}
+} // namespace
+
+TEST(ConeEstimator, LargeConeIsNotAPost) {
+    ConeEstimator estimator(nodeConfig());
+    PointCloudPtr cone(new PointCloud), post(new PointCloud);
+    addUprightCone(*cone, 0, 6, 0.10f, 0.50f);  // as wide as the cones in the April bag
+    const Cone large = estimator.estimate(cone);
+    ASSERT_GT(large.features.linearity, 0.88f);  // otherwise the test proves nothing
+    EXPECT_EQ(large.features.rejection_reason, "NONE");
+
+    for (float z = 0; z <= 0.75f; z += 0.03f) {
+        for (int k = 0; k <= 6; ++k) post->push_back(point(0.06f * std::cos(M_PI * k / 6), 6 - 0.06f * std::sin(M_PI * k / 6), -0.5f + z));
+    }
+    EXPECT_EQ(estimator.estimate(post).features.rejection_reason, "PCA_LINEARITY");
+}
+
+TEST(ConeEstimator, SplitsStandingFromFallenCone) {
+    ConeEstimator estimator(nodeConfig());
+    PointCloudPtr pair(new PointCloud);
+    addUprightCone(*pair, 0.0f, 5, 0.11f, 0.30f);
+    addFallenCone(*pair, 0.13f, 5);
+    const Cone rejected = estimator.estimate(pair);
+    ASSERT_LT(rejected.confidence, 0.5f);
+    const auto cones = estimator.split(rejected, pair);
+    ASSERT_GE(cones.size(), 1u);
+    EXPECT_NEAR(cones[0].x, 0.0f, 0.05f);
+}
+
+TEST(ConeEstimator, DoesNotSplitWallsOrSingleCones) {
+    ConeEstimator estimator(nodeConfig());
+    PointCloudPtr kerb(new PointCloud), fallen(new PointCloud);
+    for (float x = 0; x <= 0.7f; x += 0.02f) for (float z = 0; z <= 0.24f; z += 0.04f) kerb->push_back(point(x, 5, -0.5f + z));
+    EXPECT_TRUE(estimator.split(estimator.estimate(kerb), kerb).empty());
+    addFallenCone(*fallen, 0, 5);
+    EXPECT_TRUE(estimator.split(estimator.estimate(fallen), fallen).empty());
+}

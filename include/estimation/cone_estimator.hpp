@@ -35,6 +35,7 @@ public:
 
         // Principal Component Analysis (PCA) thresholds for shape classification
         float max_linearity = 0.8f;         ///< Threshold to reject highly linear objects (e.g., posts, legs).
+        float max_linearity_large = 0.94f;  ///< The same for objects with the size of a large orange cone, slender by design.
         float max_planarity = 0.8f;         ///< Threshold to reject highly planar objects (e.g., walls).
         float min_scatter = 0.02f;          ///< Threshold to ensure the object has a volumetric shape.
         float min_verticality = 0.65f;       ///< Threshold for object verticality.
@@ -64,6 +65,18 @@ public:
      * @return Cone structure with pose and binary confidence (1.0 if accepted, 0.0 if rejected).
      */
     Cone estimate(const PointCloudPtr& cluster);
+
+    /**
+     * @brief Looks for upright cones in a cluster that estimate() rejected because of two touching cones.
+     *
+     * A standing cone touching a fallen one gives a single wide cluster with a horizontal main axis. The points are
+     * divided in two on the ground plane and each half must pass estimate() and look like an upright cone.
+     *
+     * @param rejected Result of estimate() on the cluster.
+     * @param cluster The cluster.
+     * @return The halves that are cones: none, one or two.
+     */
+    std::vector<Cone> split(const Cone& rejected, const PointCloudPtr& cluster);
 
     /**
      * @brief Extracts geometric and statistical features from a cluster.

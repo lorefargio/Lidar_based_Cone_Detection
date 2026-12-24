@@ -78,6 +78,7 @@ This document lists and defines all ROS 2 parameters used to configure the LiDAR
 | Parameter | Default | Unit | Description |
 | :--- | :--- | :--- | :--- |
 | `pca_max_linearity` | `0.88` | - | Maximum allowed PCA linearity feature value (rejects flat bars). |
+| `pca_max_linearity_large` | `0.94` | - | The same limit for objects with the size of a large orange cone (0.40-0.56 m high, at most 0.32 m wide, at least 20 points). |
 | `pca_max_planarity` | `0.80` | - | Maximum allowed PCA planarity feature value (rejects panels). |
 | `pca_min_scatter` | `0.02` | - | Minimum allowed 3D scattering value (cone bulk requirement). |
 | `pca_min_verticality` | `0.65` | - | Minimum verticality threshold (alignment along Z-axis). |

@@ -133,6 +133,7 @@ void PerceptionNode::initializeParameters() {
 
     // PCA Feature thresholds
     this->declare_parameter<double>("pca_max_linearity", 0.88);
+    this->declare_parameter<double>("pca_max_linearity_large", 0.94);
     this->declare_parameter<double>("pca_max_planarity", 0.8);
     this->declare_parameter<double>("pca_min_scatter", 0.02);
     this->declare_parameter<double>("pca_min_verticality", 0.65);
@@ -216,6 +217,7 @@ void PerceptionNode::loadParametersToConfig() {
     config_.grid_resolution = this->get_parameter("grid_resolution").as_double();
     
     config_.pca_max_linearity = this->get_parameter("pca_max_linearity").as_double();
+    config_.pca_max_linearity_large = this->get_parameter("pca_max_linearity_large").as_double();
     config_.pca_max_planarity = this->get_parameter("pca_max_planarity").as_double();
     config_.pca_min_scatter = this->get_parameter("pca_min_scatter").as_double();
     config_.pca_min_verticality = this->get_parameter("pca_min_verticality").as_double();
