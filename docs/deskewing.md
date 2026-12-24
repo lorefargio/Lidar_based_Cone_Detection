@@ -25,69 +25,55 @@ This causes **skewing** (point cloud shearing and stretching). For example:
 
 ## 2. Mathematical Formulation
 
-To correct this distortion, we must reconstruct where each point would have been if the entire point cloud had been captured instantaneously at the frame's reference timestamp $`t_{\text{ref}}`$ (usually the start or end of the sweep).
+The scan is moved to a target time $`t_0`$. For each instant $`t`$ of the sweep the trajectory gives the rotation
+$`\mathbf{q}(t)`$ and the position $`\mathbf{p}(t)`$ of the LiDAR, expressed in the LiDAR frame at $`t_0`$, and a point
+measured at $`t`$ becomes
 
-For each point $`p_i`$ captured at absolute time $`t_i`$, we define the time offset:
 $$
-dt = t_i - t_{\text{ref}}
-$$
-
-### 2.1 Rigorous Lever-Arm Compensation
-In our physical setup, the IMU (inside the camera) serves as the vehicle's coordinate center of rotation. Because the LiDAR is offset from the IMU, we must perform lever-arm compensation.
-Let the transformation from the IMU frame to the LiDAR frame at $`t_{\text{ref}}`$ be:
-$$
-\mathbf{T}_{\text{imu}\to\text{lidar}} = \begin{bmatrix} \mathbf{R}_{\text{imu, lidar}} & \mathbf{t}_{\text{imu, lidar}} \\ 0 & 1 \end{bmatrix}
+p' = \mathbf{q}(t) \, p + \mathbf{p}(t)
 $$
 
-1.  **Transform to Center of Rotation (IMU frame)**:
-    $$
-    p_{\text{imu}} = \mathbf{R}_{\text{imu, lidar}} \cdot p_l + \mathbf{t}_{\text{imu, lidar}}
-    $$
-2.  **Apply Angular Rotation Correction**:
-    Using high-frequency angular velocity $`\mathbf{\omega}`$ interpolated from the IMU at $`t_i`$:
-    $$
-    p'_{\text{imu}} = \mathbf{R}_{\text{rot}}(dt \cdot \mathbf{\omega}) \cdot p_{\text{imu}}
-    $$
-3.  **Transform Back to LiDAR frame**:
-    $$
-    p'_{\text{rotated}} = \mathbf{R}_{\text{imu, lidar}}^T \cdot (p'_{\text{imu}} - \mathbf{t}_{\text{imu, lidar}})
-    $$
+There is one reference point, the origin of the LiDAR: position, velocity and acceleration all refer to it.
 
-### 2.2 Second-Order Kinematic Translation
-We then correct for the translation of the LiDAR sensor using its estimated linear velocity $`\mathbf{v}_l`$ and linear acceleration $`\mathbf{a}_l`$:
+### 2.1 Rotation
+The angular velocity of the IMU is rotated to the LiDAR axes with $`\mathbf{R}_{\text{lidar,imu}}`$ and integrated forwards and
+backwards from $`t_0`$, where the sample is interpolated. `zed_imu_link` has body axes (x forward, y left, z up), not the
+axes of an optical frame; the rotation comes from TF combined with the LiDAR-camera extrinsics.
+
+### 2.2 Translation
+An accelerometer measures the specific force $`f`$: at rest it reads $`+g`$ upwards. The acceleration of the IMU in the
+world frame (z up, $`\mathbf{g} = [0, 0, -9.81]`$) is
+
 $$
-p'_{\text{deskewed}} = p'_{\text{rotated}} + dt \cdot \mathbf{v}_l + \frac{1}{2} dt^2 \cdot \mathbf{a}_l
+\mathbf{a}_{\text{imu}} = \mathbf{R} f + \mathbf{g}
 $$
 
-Where $`\mathbf{a}_l`$ includes the centripetal acceleration due to the lever-arm offset:
-$$
-\mathbf{a}_l = \mathbf{R}_{\text{imu, lidar}}^T \cdot (\mathbf{a}_{\text{imu, accel}} + \mathbf{\omega} \times (\mathbf{\omega} \times \mathbf{t}_{\text{imu, lidar}})) - \mathbf{g}_l
-$$
+The LiDAR is at $`\mathbf{r}`$ from the IMU, so its acceleration also has the centripetal term
+$`\mathbf{\omega} \times (\mathbf{\omega} \times \mathbf{r})`$. Position and velocity are integrated from $`t_0`$, with an initial
+velocity from the odometry.
+
+### 2.3 Initial velocity
+A least-squares line through the poses of the odometry that are really in the TF buffer around $`t_0`$. If they are missing
+or too old the translation is not compensated, and only the rotation is.
 
 ---
 
-## 3. Project Implementation Details
-
-The implementation is split between the dynamic clock alignment and a parallelized point loop:
+## 3. Implementation
 
 ```mermaid
 graph TD
-    A[Incoming Cloud] --> B[Extract point 'timestamp' field]
-    B --> C[Align clocks via ClockAligner]
-    C --> D[Lookup Transform & estimate velocity v_l]
-    D --> E[Interpolate IMU omega & accel]
-    E --> F[Parallel point loop: OpenMP]
+    A[Incoming Cloud] --> B[Point times: ns, us, ms or s, absolute or relative]
+    B --> C[ClockAligner: LiDAR clock to IMU clock]
+    C --> D[TransformManager: orientation and velocity from TF]
+    D --> E[Deskewer: integrates the IMU over the sweep]
+    E --> F[OpenMP loop: p' = q p + p]
 ```
 
-### 1. Robust Field Extraction
-In `convertAndPreprocess` inside `perception_node.cpp`, the driver dynamically searches for per-point timing fields in the raw `sensor_msgs::msg::PointCloud2`:
-```cpp
-if (field.name == "timestamp" || field.name == "time" || field.name == "t") { ... }
-```
-This guarantees compatibility with diverse LiDAR drivers (e.g. Hesai, Velodyne, Ouster).
+*   **`Deskewer`** ([deskewer.hpp](../include/utils/deskewer.hpp)) has no ROS dependencies; `test/test_deskewer.cpp` checks it on a
+    parked car, a pure rotation, a constant velocity and synthetic trajectories.
+*   **`ClockAligner`** estimates the offset between the clocks from the stamps of the IMU, never from the clock of the PC,
+    and starts again after a jump. On the April bag 15 ms remain, compensated in the fusion by `timeshift_ms`.
+*   **Metrics**: the displacement of the points is saved in the JSON profile. It is not a measure of quality: see
+    [benchmarking.md](benchmarking.md).
 
-### 2. Micro-Optimized OpenMP Loop
-The core transformation loop runs in parallel using OpenMP. Because this loop runs on thousands of points, it has been optimized to prevent CPU cache misses and block expressions overhead:
-*   **Static Lever-Arm Vector Pre-calculation**: `Eigen::Vector3d t_im_l = T_im_l.block<3, 1>(0, 3)` is evaluated once *outside* the loop.
-*   **Fast NLERP Interpolation**: For the small angular intervals between high-frequency IMU updates (400Hz), Normalized Linear Interpolation (NLERP) is used instead of SLERP, avoiding expensive trigonometric calls.
-*   **Point-Wise Metrics**: The displacement `||p_deskewed - p||` is calculated for every point to yield the average and maximum distortion metrics logged to the JSON reports.
+`deskew_use_translation:=false` compensates the rotation only; `use_deskewing:=false` disables the module.

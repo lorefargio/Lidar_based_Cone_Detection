@@ -1,4 +1,5 @@
 #include "node/perception_node.hpp"
+#include <filesystem>
 #include <pcl_conversions/pcl_conversions.h>
 #include "utils/point_time_reader.hpp"
 
@@ -28,6 +29,12 @@ PerceptionNode::PerceptionNode(const rclcpp::NodeOptions& options)
     std::string log_dir = config_.log_dir;
     if (!log_dir.empty() && log_dir.back() != '/') {
         log_dir += "/";
+    }
+
+    if (!log_dir.empty()) {
+        std::error_code error;
+        std::filesystem::create_directories(log_dir, error);
+        if (error) RCLCPP_ERROR(this->get_logger(), "Cannot create %s: %s", log_dir.c_str(), error.message().c_str());
     }
 
     profiler_ = std::make_unique<PerformanceProfiler>(config_.clustering_algorithm + "_" + config_.ground_remover_type);

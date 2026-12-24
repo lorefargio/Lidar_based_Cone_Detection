@@ -1,6 +1,6 @@
 # Geometric Estimation and Cone Classification
 
-The estimation module ([cone_estimator.cpp](file:///Users/m2pro/Lidar_Camera_fusion_ws/src/Lidar_based_Cone_Detection/src/estimation/cone_estimator.cpp)) evaluates candidate clusters $`\mathcal{C}_k`$ using rule-based dimensions and Principal Component Analysis (PCA) shape features to classify them as verified cones.
+The estimation module ([cone_estimator.cpp](../src/estimation/cone_estimator.cpp)) evaluates candidate clusters $`\mathcal{C}_k`$ using rule-based dimensions and Principal Component Analysis (PCA) shape features to classify them as verified cones.
 
 ---
 
@@ -60,10 +60,10 @@ graph TD
 Because laser beams diverge, the number of returned points decreases quadratically with distance.
 To prevent dropping distant cones, the minimum point count threshold is dynamically scaled with range $`r`$:
 $$
-\text{Expected Points}(r) = \max\left( P_{\text{cap}}, P_{\text{norm}} \times \left(\frac{10.0}{r}\right)^2 \right)
+\text{Expected Points}(r) = \min\left( P_{\text{cap}}, \max\left(3, P_{\text{norm}} \times \left(\frac{10.0}{r}\right)^2 \right)\right)
 $$
 
-where $`P_{\text{cap}}`$ is the expected points floor (`rule_min_points_cap`) and $`P_{\text{norm}}`$ is the normal density expectation at 10 meters (`rule_min_points_at_10m`).
+where $`P_{\text{cap}}`$ limits the threshold at short range (`rule_min_points_cap`) and $`P_{\text{norm}}`$ is the normal density expectation at 10 meters (`rule_min_points_at_10m`).
 
 ### 2.2 Reflective Intensity Filtering
 Regulation Formula Student cones are wrapped in highly reflective retroreflective tape. The average intensity of the cluster's returns must satisfy:

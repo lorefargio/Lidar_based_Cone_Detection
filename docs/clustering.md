@@ -12,9 +12,9 @@ The table below summarizes the key trade-offs between the 6 clustering algorithm
 | :--- | :--- | :--- | :--- | :--- |
 | **Grid BFS** | $\mathcal{O}(N)$ | 2D | Flat track racing, minimal Z-overlap, ultra-low latency. | `grid_resolution` (0.12m) |
 | **DBSCAN** | $\approx \mathcal{O}(N)$ | 3D | General purpose, noise-tolerant. | `dbscan_eps` (0.30m), `dbscan_min_pts` (3) |
-| **HDBSCAN** | $\mathcal{O}(N^2)$ | 3D | High-precision varying density, lidar-aware stability. | `hdbscan_min_pts` (5), `hdbscan_alpha` (0.02) |
+| **HDBSCAN** (simplified) | $\mathcal{O}(N \log N)$ | 3D | Density that decreases with range. | `hdbscan_min_pts` (5), `hdbscan_alpha` (0.02), `hdbscan_max_dist` (0.30m) |
 | **Euclidean** | $\mathcal{O}(N \log N)$ | 3D | High-precision standard setups (via PCL KD-Tree). | `euclidean_tolerance` (0.35m) |
-| **Depth Clusterer** | $\mathcal{O}(N)$ | 3D-Topological | Sensor-grid BFS, ultra-low latency, scale-invariant. | `depth_theta_thr` (10.0°), `depth_num_rings` (32) |
+| **Depth Clusterer** | $\mathcal{O}(N)$ | 3D-Topological | Sensor-grid BFS, ultra-low latency, scale-invariant. | `depth_theta_thr` (10.0°) |
 | **Voxel CC** | $\mathcal{O}(N)$ | 3D | Sparse data requiring Z-axis separation. | `voxel_grid_size` (0.02m) |
 
 ---
@@ -46,16 +46,16 @@ Standard DBSCAN requires $\mathcal{O}(N \log N)$ KD-Tree searches. The `DBSCANCl
 *   **Implementation Specifics**:
     Instead of full radius searches, the neighbor search looks only inside the point's current 3D voxel cell and its 26 immediate spatial neighbors. This avoids construction and balancing overhead of KD-Trees.
 
-### 2.3 HDBSCAN (Hierarchical DBSCAN)
-HDBSCAN generalizes DBSCAN by converting density-based grouping into a hierarchical tree structure, extracting clusters according to their stability across varying distance metrics.
+### 2.3 HDBSCAN (simplified)
+The option `hdbscan` uses the mutual reachability distance of HDBSCAN, but it is **not** the complete algorithm: the tree is cut at a fixed distance instead of choosing the clusters by stability.
 *   **Mathematical Model**:
     Defines the **Mutual Reachability Distance** between points $`p`$ and $`q`$:
     $$
     d_{\text{mred}}(p, q) = \max(d_{\text{core}}(p), d_{\text{core}}(q), d(p, q))
     $$
-    where $`d_{\text{core}}(p)`$ is the Euclidean distance to its $`k`$-th nearest neighbor. A Minimum Spanning Tree is constructed based on $`d_{\text{mred}}`$ and pruned to produce a hierarchical tree representing cluster stability.
+    where $`d_{\text{core}}(p)`$ is the Euclidean distance to its $`k`$-th nearest neighbor. A spanning tree is built on the 8 nearest neighbours of each point, and the edges longer than `hdbscan_max_dist` are removed: the connected components are the clusters.
 *   **Implementation Specifics**:
-    A Lidar-aware implementation that dynamically scales $`d_{\text{core}}`$ with range to accommodate the natural beam divergence and drop in density at long distances.
+    $`d_{\text{core}}`$ is divided by $`1 + \alpha r`$, with $`\alpha`$ = `hdbscan_alpha`, to accommodate the lower density at long range.
 
 ### 2.4 Euclidean Clustering (PCL KD-Tree)
 A standard 3D spatial partitioning algorithm.

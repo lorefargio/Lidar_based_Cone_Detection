@@ -1,6 +1,6 @@
 # Concurrency, Threading, and OpenMP Parallelism
 
-To operate within the 20ms budget (20Hz target) required for Formula Student Autonomous racing, this node implements a hybrid concurrency architecture. It combines **multi-threaded asynchronous task offloading** (Active Object pattern) with **loop-level data parallelism** (OpenMP SIMD instructions).
+To operate within the 50 ms budget of a 20Hz scan required for Formula Student Autonomous racing, this node implements a hybrid concurrency architecture. It combines **multi-threaded asynchronous task offloading** (Active Object pattern) with **loop-level data parallelism** (OpenMP SIMD instructions).
 
 ---
 

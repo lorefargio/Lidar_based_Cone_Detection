@@ -114,7 +114,7 @@ def print_deskew_summary(df):
     Calculates and prints statistics on deskew displacement.
     """
     print("\n" + "="*70)
-    print(" DESKEWING IMPACT REPORT (DISTORTION RESOLVED)")
+    print(" DESKEWING DISPLACEMENT (HOW MUCH, NOT HOW WELL)")
     print("="*70)
     
     for algo in df['algorithm'].unique():
@@ -125,8 +125,8 @@ def print_deskew_summary(df):
         
         print(f"Configuration: {algo}")
         print(f"  - Average point correction distance: {avg_corr:.3f} cm")
-        print(f"  - Average max-per-frame distortion:   {max_corr_mean:.3f} cm")
-        print(f"  - Absolute worst-case distortion:     {absolute_max:.3f} cm")
+        print(f"  - Average max-per-frame correction:   {max_corr_mean:.3f} cm")
+        print(f"  - Largest correction:                 {absolute_max:.3f} cm")
         print("-" * 70)
         
     print("Figures generated and saved in:")

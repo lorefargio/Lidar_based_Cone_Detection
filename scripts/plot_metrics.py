@@ -114,7 +114,7 @@ def plot_distributions(df, phase_name, output_dir):
 
 def plot_p99_breakdown(df, phase_name, output_dir):
     """
-    Generates a stacked bar chart showing the P99 (99th percentile) latency for each phase.
+    Generates a grouped bar chart with the P99 (99th percentile) latency of each phase and of the total.
     """
     phases = ['conversion_ms', 'deskewing_ms', 'ground_removal_ms', 'clustering_ms', 'merging_ms', 'estimation_ms', 'duplicate_ms']
     available = [p for p in phases if p in df.columns]
@@ -130,15 +130,18 @@ def plot_p99_breakdown(df, phase_name, output_dir):
     
     p99_df = pd.DataFrame(p99_data)
     
+    # Side by side: the P99 of the phases happen in different frames, so their sum is not the P99 of the total
+    p99_df['Total'] = [np.percentile(df[df['algorithm'] == algo]['total_ms'], 99) for algo in p99_df['algorithm']]
+    columns = available + ['Total']
     fig, ax = plt.subplots(figsize=(12, 7))
-    bottom = np.zeros(len(p99_df))
-    colors = sns.color_palette("rocket", len(available))
-    
-    for col, color in zip(available, colors):
+    colors = sns.color_palette("rocket", len(columns))
+    width = 0.8 / len(columns)
+    positions = np.arange(len(p99_df))
+    for i, (col, color) in enumerate(zip(columns, colors)):
         label = col.replace('_ms', '').replace('_', ' ').capitalize()
-        ax.bar(p99_df['algorithm'], p99_df[col], bottom=bottom, label=label, color=color)
-        bottom += p99_df[col].values
-    
+        ax.bar(positions + (i - (len(columns) - 1) / 2) * width, p99_df[col], width, label=label, color=color)
+    ax.set_xticks(positions, p99_df['algorithm'])
+
     plt.axhline(50, color='red', linestyle='--', linewidth=2, label='20Hz Budget (50ms)')
     plt.title(f"Worst-Case (P99) Latency Breakdown: {phase_name}", fontsize=14)
     plt.ylabel("P99 Time (ms)")
@@ -199,7 +202,7 @@ def generate_phase_plots(df, phase_name, output_subdir):
     plt.savefig(os.path.join(phase_dir, "latency_breakdown_avg.png"), dpi=300)
     plt.close()
 
-    # 4. Stacked Bar (P99 Breakdown)
+    # 4. P99 of each phase
     plot_p99_breakdown(df, phase_name, phase_dir)
 
     # 5. Stability (Cones detected over time) - Faceted for clarity

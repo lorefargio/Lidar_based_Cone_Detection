@@ -1,6 +1,6 @@
 # System Parameter Specification and Configuration Guide
 
-This document lists and defines all ROS 2 parameters used to configure the LiDAR perception pipeline. These parameters map directly into the `PipelineConfig` struct during initialization.
+This document lists and defines all ROS 2 parameters used to configure the LiDAR perception pipeline. The defaults are in [config/lidar_perception.yaml](../config/lidar_perception.yaml), which prevails if this page differs. Every parameter is also an argument of `production_ready.launch.py`.
 
 ---
 
@@ -14,14 +14,13 @@ This document lists and defines all ROS 2 parameters used to configure the LiDAR
 | `max_range` | `25.0` | m | Maximum radial distance from the sensor for object detection. |
 | `min_cluster_size` | `2` | points | Minimum number of points required to form a valid object cluster. |
 | `max_cluster_size` | `300` | points | Maximum number of points allowed in a valid object cluster. |
+| `remove_duplicate_returns` | `true` | - | Drops the second return when it is identical to the first (dual-return mode). |
 | `use_voxel_filter` | `false` | - | If true, downsamples the deskewed obstacles using a PCL voxel grid filter. |
 | `voxel_size` | `0.02` | m | Leaf size of the isotropic voxel grid filter. |
-| `debug` | `true` | - | Toggles publication of high-overhead debugging markers and raw visualizer clouds. |
-| `debug_pub_freq` | `10` | Hz | Target frequency for publishing visualization topics. |
+| `debug` | `false` | - | Publishes the markers and the full cloud for visualisation. |
 | `log_dir` | `"log_profiler/"`| - | Output folder path for offline diagnostic JSON/CSV reports. |
 | `profile_name` | `"default"` | - | Unique prefix naming key for saved log runs. |
-| `log_clusters` | `true` | - | Saves cluster features dynamically into CSV logs for parameter tuning. |
-| `log_all_clusters` | `false` | - | Logs all processed clusters, including rejected noise candidates. |
+| `log_clusters` | `false` | - | Saves the features of every cluster in a CSV file for parameter tuning. |
 
 ---
 
@@ -67,10 +66,10 @@ This document lists and defines all ROS 2 parameters used to configure the LiDAR
 | `dbscan_eps` | `0.30` | m | Search radius (Epsilon) parameter for DBSCAN. |
 | `dbscan_min_pts` | `3` | points | Core point minimum density requirement for DBSCAN. |
 | `hdbscan_min_pts` | `5` | points | Minimum neighborhood point density constraint for HDBSCAN. |
-| `hdbscan_alpha` | `0.02` | - | Cluster persistence scale-factor parameter. |
+| `hdbscan_alpha` | `0.02` | 1/m | Reduction of the core distance with range. |
+| `hdbscan_max_dist` | `0.30` | m | Longest edge inside a cluster. |
 | `voxel_grid_size` | `0.02` | m | Isotropic leaf sizing for voxel components grouping. |
 | `depth_theta_thr` | `10.0` | deg | Angle threshold for range-image topological BFS grouping. |
-| `depth_num_rings` | `32` | rings | Vertical laser channel division multiplier matching LiDAR beams. |
 
 ---
 
@@ -99,13 +98,13 @@ This document lists and defines all ROS 2 parameters used to configure the LiDAR
 | :--- | :--- | :--- | :--- |
 | `merge_dist` | `0.25` | m | Volumetric merging distance for unifying fragmented components. |
 | `tracking_match_dist` | `0.45` | m | Spatial aggregation search radius (unweighted spatial mean). |
-| `use_deskewing` | `true` | - | Enables point-wise IMU ego-motion compensation. |
+| `use_deskewing` | `true` | - | Enables point-wise ego-motion compensation. |
+| `deskew_use_translation` | `true` | - | If false, only the rotation is compensated. |
 | `imu_topic` | `"/zed/zed_node/imu/data"` | - | IMU sensor subscription topic name. |
 | `imu_frame` | `"zed_imu_link"` | - | TF frame ID of the IMU sensor. |
-| `imu_lowpass_cutoff` | `15.0` | Hz | Low-pass filter frequency boundary for raw IMU rates. |
-| `extrinsic_rotation` | *(Matrix)* | rad | 9-element 3x3 rotation mapping LiDAR to IMU frame. |
-| `extrinsic_translation`| *(Array)* | m | 3-element translation offset vector from IMU to LiDAR. |
-| `roll_deg` | `-0.4` | deg | Dynamic correction roll angle offset. |
-| `pitch_deg` | `0.0` | deg | Dynamic correction pitch angle offset. |
-| `yaw_deg` | `0.0` | deg | Dynamic correction yaw angle offset. |
-| `world_up_axis` | `"y"` | - | Gravity axis orientation reference (`"y"` or `"z"`). |
+| `extrinsic_rotation` | *required* | - | LiDAR to camera rotation, 9 values by rows. Loaded from `extrinsics_file`. |
+| `extrinsic_translation`| *required* | m | LiDAR to camera translation. Loaded from `extrinsics_file`. |
+| `roll_deg` | `0.0` | deg | Manual correction about the LiDAR x axis. Zero after a calibration. |
+| `pitch_deg` | `0.0` | deg | Manual correction about the LiDAR y axis. |
+| `yaw_deg` | `0.0` | deg | Manual correction about the LiDAR z axis. `180.0` for the skidpad bag of 22 March. |
+| `world_up_axis` | `"z"` | - | Vertical axis of `odom` and `map`. |
