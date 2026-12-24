@@ -12,7 +12,7 @@ namespace lidar_perception {
  * 
  * This algorithm evolves the 1D StringClusterer into a 2D topological grouping strategy.
  * It projects 3D points into a Range Image (rows = rings, cols = azimuthal sequence)
- * and performs a 4-connected BFS segmentation.
+ * and performs a BFS over a small window of neighbouring rings and columns.
  * 
  * Connectivity is determined by the angle $\beta$ between two laser beams and the 
  * line connecting their endpoints, making the algorithm scale-invariant.
@@ -27,7 +27,6 @@ public:
      */
     struct Config {
         float theta_threshold_deg = 8.0f;  ///< Min angle beta (degrees) to consider two points connected.
-        int num_rings = 32;               ///< Max expected rings (auto-detected if higher).
         int num_cols = 2048;              ///< Higher horizontal resolution to avoid collisions.
         int min_cluster_size = 3;         ///< Min points for a valid cone.
         int max_cluster_size = 300;       ///< Max points for a valid cone.
@@ -53,7 +52,6 @@ public:
 private:
     Config config_;
     float theta_threshold_rad_;
-    float hor_res_rad_; ///< Horizontal angular resolution.
 };
 
 } // namespace lidar_perception

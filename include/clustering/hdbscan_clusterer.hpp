@@ -8,10 +8,11 @@ namespace lidar_perception {
 
 /**
  * @class HDBSCANClusterer
- * @brief Lidar-Aware Hierarchical Density-Based Spatial Clustering.
- * 
- * Optimized: builds a Minimum Spanning Forest to capture 
- * all isolated cones and uses a distance-scaled Mutual Reachability metric.
+ * @brief Single-linkage clustering on the HDBSCAN mutual-reachability distance, cut at a fixed level.
+ *
+ * This is not full HDBSCAN: there is no condensed tree and no stability-based cluster selection.
+ * Distances are divided by (1 + alpha * range) to compensate the beam divergence, the spanning
+ * forest is built on the k-nearest-neighbour graph, and edges longer than max_dist are cut.
  */
 class HDBSCANClusterer : public ClustererInterface {
 public:
@@ -20,6 +21,7 @@ public:
         int min_cluster_size = 3;     ///< Min points for a valid cone.
         int max_cluster_size = 300;   ///< Max points for a valid cone.
         float alpha_scaling = 0.01f;  ///< Subtle beam divergence compensation.
+        float max_dist = 0.30f;       ///< Longest link inside a cluster, at zero range (m).
     };
 
     HDBSCANClusterer();
@@ -44,8 +46,6 @@ private:
     std::vector<int> nn_indices_;
     std::vector<float> nn_dists_;
     std::vector<Edge> edges_;
-    std::vector<int> labels_;
-    std::vector<bool> extracted_;
 
     struct UnionFind {
         std::vector<int> parent;
@@ -59,18 +59,13 @@ private:
             if (parent[i] == i) return i;
             return parent[i] = find(parent[i]);
         }
-        // Unite returns true if merged, false if already same or should not merge
-        bool unite(int i, int j, int max_size) {
+        void unite(int i, int j) {
             int root_i = find(i);
             int root_j = find(j);
-            if (root_i != root_j) {
-                if (size[root_i] + size[root_j] <= max_size) {
-                    parent[root_i] = root_j;
-                    size[root_j] += size[root_i];
-                    return true;
-                }
-            }
-            return false;
+            if (root_i == root_j) return;
+            if (size[root_i] > size[root_j]) std::swap(root_i, root_j);
+            parent[root_i] = root_j;
+            size[root_j] += size[root_i];
         }
     };
 };

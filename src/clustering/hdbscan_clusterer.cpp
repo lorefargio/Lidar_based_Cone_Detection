@@ -19,8 +19,6 @@ void HDBSCANClusterer::cluster(const PointCloudPtr& cloud, std::vector<PointClou
 
     // 1. Core Distance Calculation
     core_distances_.assign(n, 0.0f);
-    nn_indices_.resize(config_.min_pts);
-    nn_dists_.resize(config_.min_pts);
 
     for (int i = 0; i < n; ++i) {
         const auto& pt = cloud->points[i];
@@ -30,7 +28,7 @@ void HDBSCANClusterer::cluster(const PointCloudPtr& cloud, std::vector<PointClou
             float raw_core_dist = std::sqrt(nn_dists_.back());
             core_distances_[i] = raw_core_dist / (1.0f + config_.alpha_scaling * r);
         } else {
-            core_distances_[i] = 2.0f; 
+            core_distances_[i] = std::numeric_limits<float>::infinity();
         }
     }
 
@@ -43,27 +41,29 @@ void HDBSCANClusterer::cluster(const PointCloudPtr& cloud, std::vector<PointClou
         if (tree_->nearestKSearch(i, M, nn_indices_, nn_dists_) > 0) {
             float r_u = std::sqrt(cloud->points[i].x*cloud->points[i].x + cloud->points[i].y*cloud->points[i].y);
             float scale = 1.0f + config_.alpha_scaling * r_u;
-            for (size_t j = 1; j < nn_indices_.size(); ++j) {
+            for (size_t j = 0; j < nn_indices_.size(); ++j) {
                 int v = nn_indices_[j];
+                if (v == i) continue;
                 float mreach_dist = std::max({core_distances_[i], core_distances_[v], std::sqrt(nn_dists_[j]) / scale});
-                if (i < v) edges_.push_back({i, v, mreach_dist});
+                // Kept in both directions: the k-nearest-neighbour relation is not symmetric.
+                if (mreach_dist <= config_.max_dist) edges_.push_back({i, v, mreach_dist});
             }
         }
     }
 
-    // 3. Kruskal's with Size Constraint
+    // 3. Kruskal's minimum spanning forest, already cut at max_dist
     std::sort(edges_.begin(), edges_.end());
     
     UnionFind uf(n);
     for (const auto& edge : edges_) {
-        uf.unite(edge.u, edge.v, config_.max_cluster_size);
+        uf.unite(edge.u, edge.v);
     }
 
     // 4. Cluster Extraction
     std::unordered_map<int, std::vector<int>> root_to_indices;
     for (int i = 0; i < n; ++i) {
         int root = uf.find(i);
-        if (uf.size[root] >= config_.min_cluster_size) {
+        if (uf.size[root] >= config_.min_cluster_size && uf.size[root] <= config_.max_cluster_size) {
             root_to_indices[root].push_back(i);
         }
     }

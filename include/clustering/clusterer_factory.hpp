@@ -36,7 +36,9 @@ public:
             HDBSCANClusterer::Config cfg;
             cfg.min_pts = config.hdbscan_min_pts;
             cfg.alpha_scaling = static_cast<float>(config.hdbscan_alpha);
+            cfg.max_dist = static_cast<float>(config.hdbscan_max_dist);
             cfg.min_cluster_size = min_cluster;
+            cfg.max_cluster_size = max_cluster;
             return std::make_unique<HDBSCANClusterer>(cfg);
         } else if (config.clustering_algorithm == "voxel") {
             float v_size = static_cast<float>(config.voxel_grid_size);
@@ -44,7 +46,6 @@ public:
         } else if (config.clustering_algorithm == "depth") {
             DepthClusterer::Config cfg;
             cfg.theta_threshold_deg = static_cast<float>(config.depth_theta_thr);
-            cfg.num_rings = config.depth_num_rings;
             cfg.min_cluster_size = min_cluster;
             cfg.max_cluster_size = max_cluster;
             return std::make_unique<DepthClusterer>(cfg);
