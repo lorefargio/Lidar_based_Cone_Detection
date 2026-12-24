@@ -307,9 +307,6 @@ void PerceptionNode::callback(const sensor_msgs::msg::PointCloud2::SharedPtr msg
         auto total_ms = profiler_->getLastFrameTotalMs();
         RCLCPP_INFO(this->get_logger(), "Frame: %d | Latency: %.2f ms | Cones: %zu", 
             frame_counter_, total_ms, final_cones.size());
-        if (total_ms > 20.0) {
-            RCLCPP_WARN(this->get_logger(), "Performance Violation: Frame latency (%.2f ms) exceeds 20ms budget.", total_ms);
-        }
     }
 }
 

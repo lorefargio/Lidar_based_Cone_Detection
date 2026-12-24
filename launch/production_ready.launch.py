@@ -103,6 +103,7 @@ def generate_launch_description():
 
     # --- 7. LOGGING & DIAGNOSTICS ---
     log_dir_arg = DeclareLaunchArgument('log_dir', default_value='log_profiler/')
+    profile_name_arg = DeclareLaunchArgument('profile_name', default_value='default', description='Profile name for saving benchmark results')
     log_clusters_arg = DeclareLaunchArgument('log_clusters', default_value='false') # Default false for production
     log_all_clusters_arg = DeclareLaunchArgument('log_all_clusters', default_value='false', description='Log all clusters for recall analysis')
     debug_freq_arg = DeclareLaunchArgument('debug_pub_freq', default_value='50') # Slow down debug publishing in production
@@ -176,6 +177,7 @@ def generate_launch_description():
             'use_voxel_filter': LaunchConfiguration('use_voxel_filter'),
             'voxel_size': LaunchConfiguration('voxel_size'),
             'log_dir': LaunchConfiguration('log_dir'),
+            'profile_name': LaunchConfiguration('profile_name'),
             'log_clusters': LaunchConfiguration('log_clusters'),
             'log_all_clusters': LaunchConfiguration('log_all_clusters'),
             'debug_pub_freq': LaunchConfiguration('debug_pub_freq'),
@@ -240,6 +242,7 @@ def generate_launch_description():
         use_vox_filt_arg,
         vox_size_arg,
         log_dir_arg,
+        profile_name_arg,
         log_clusters_arg,
         log_all_clusters_arg,
         debug_freq_arg,
