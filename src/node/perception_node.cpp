@@ -84,14 +84,14 @@ void PerceptionNode::initializeParameters() {
     this->declare_parameter<std::string>("ground_remover_type", "patchworkpp");
     this->declare_parameter<std::string>("log_dir", "log_profiler/");
     this->declare_parameter<std::string>("profile_name", "default");
-    this->declare_parameter<bool>("log_clusters", true);
+    this->declare_parameter<bool>("log_clusters", false);
     
     this->declare_parameter<double>("sensor_z", -0.52);
     this->declare_parameter<double>("max_range", 25.0);
     this->declare_parameter<int>("min_cluster_size", 2);
     this->declare_parameter<int>("max_cluster_size", 300);
     this->declare_parameter<bool>("remove_duplicate_returns", true);
-    this->declare_parameter<bool>("debug", true);
+    this->declare_parameter<bool>("debug", false);
 
     // Voxel
     this->declare_parameter<bool>("use_voxel_filter", false);

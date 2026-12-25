@@ -27,7 +27,8 @@ def load_data():
         with open(file, 'r') as f:
             try:
                 data = json.load(f)
-                algo_full_name = data['metadata']['algorithm']
+                # Named after the file: two runs with the same algorithms must not be mixed
+                algo_full_name = os.path.basename(file)[len('profiler_'):-len('.json')]
                 
                 raw_frames = data['raw_frames']
                 if not raw_frames:

@@ -15,7 +15,7 @@ struct PipelineConfig {
     std::string ground_remover_type = "patchworkpp";
     std::string log_dir = "log_profiler/";
     std::string profile_name = "default";
-    bool log_clusters = true;
+    bool log_clusters = false;
 
     // Core physical/geometric thresholds
     double sensor_z = -0.52;
@@ -23,7 +23,7 @@ struct PipelineConfig {
     int min_cluster_size = 2;
     int max_cluster_size = 300;
     bool remove_duplicate_returns = true;
-    bool debug = true;
+    bool debug = false;
 
     // Voxel filter config
     bool use_voxel_filter = false;
