@@ -4,7 +4,7 @@ This document provides a high-level overview of the LiDAR perception pipeline, d
 
 ## System Overview
 
-The pipeline is designed as a sequential execution model, optimized for deterministic latency and real-time control (the LiDAR runs at 10 Hz).
+The pipeline is designed as a sequential execution model, optimized for deterministic latency and real-time control (the budget is one scan period: 100 ms in the acceleration bags, recorded at 10 Hz, and 50 ms in the skidpad ones, at 20 Hz).
 
 ```mermaid
 graph TD
@@ -33,7 +33,7 @@ graph TD
 
 ### Stage Descriptions
 
-1.  **Pre-processing / Truncation**: Alignment of the stamps to the clock of the IMU, removal of identical dual returns (about 45% of the points with this driver configuration), then rapid point-wise spatial truncation and blind-spot removal to clean raw sensor data safely before motion compensation. Because this is point-wise, it does not aggregate or blur points.
+1.  **Pre-processing / Truncation**: Alignment of the stamps to the clock of the IMU, removal of identical dual returns (47-49% of the points within 25 m, with this driver configuration), then rapid point-wise spatial truncation and blind-spot removal to clean raw sensor data safely before motion compensation. Because this is point-wise, it does not aggregate or blur points.
 2.  **Deskewing**: IMU integration to compensate for sensor motion during the sweep. It must run on raw points, before any downsampling.
 3.  **Ground Removal**: Binary segmentation of the environment into traversable surface and obstacle candidates (using Patchwork++ or Slope Analysis).
 4.  **Voxel Filter**: Optional downsampling of the obstacle points (`use_voxel_filter`, off by default).

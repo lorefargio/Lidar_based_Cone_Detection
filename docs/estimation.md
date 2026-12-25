@@ -44,17 +44,25 @@ The normalized eigenvalues are used to define the cluster's geometric characteri
 
 ## 2. Rule-Based Validation Pipeline
 
-A candidate cluster is validated as a cone if it satisfies the following sequential checks:
+A candidate cluster is validated as a cone if it satisfies the following checks, in this order. The name of the first one that fails is the `rejection_reason` in the CSV of `log_clusters`:
 
 ```mermaid
 graph TD
-    A[Cluster Candidate] --> B{Z-Bounding Check}
-    B -- "Height in [min, max]" --> C{Width Bounding Check}
-    C -- "Base Width in [min, max]" --> D{Density Check}
-    D -- "Points >= Range Normalised Min" --> E{Intensity Check}
-    E -- "Avg Intensity >= Min" --> F{PCA Shape Checks}
-    F -- "L, P, S, V bounds met" --> G[Validated Cone]
+    A[Cluster Candidate] --> B{Rough size: EARLY_AABB}
+    B -- "Height from 0.8 min to 1.2 max, width up to 1.5 max" --> C{Density: POINT_COUNT}
+    C -- "Points >= 85% of the expected ones, or very regular shape" --> D{LOW_INTENSITY}
+    D -- "Avg intensity >= min" --> E{PCA_LINEARITY, PCA_PLANARITY, PCA_SCATTER}
+    E -- "L, P, S within limits" --> F{VERTICALITY}
+    F -- "V >= min" --> G{HEIGHT_LIMIT, WIDTH_LIMIT}
+    G -- "Exact limits" --> H{ASPECT_RATIO, SYMMETRY}
+    H --> I[Validated Cone]
 ```
+
+Some limits have a margin with respect to the parameter:
+
+*   **Points**: 15% fewer than expected are accepted; any number, if verticality is above 0.85 and symmetry below 1.5.
+*   **Planarity**: the limit is `pca_max_planarity` + 0.1.
+*   **Scattering**: the limit is `pca_min_scatter` x 0.3.
 
 ### 2.1 Range-Dependent Point Density
 Because laser beams diverge, the number of returned points decreases quadratically with distance.

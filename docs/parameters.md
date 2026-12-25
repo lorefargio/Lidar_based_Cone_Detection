@@ -79,8 +79,8 @@ This document lists and defines all ROS 2 parameters used to configure the LiDAR
 | :--- | :--- | :--- | :--- |
 | `pca_max_linearity` | `0.88` | - | Maximum allowed PCA linearity feature value (rejects flat bars). |
 | `pca_max_linearity_large` | `0.94` | - | The same limit for objects with the size of a large orange cone (0.40-0.56 m high, at most 0.32 m wide, at least 20 points). |
-| `pca_max_planarity` | `0.80` | - | Maximum allowed PCA planarity feature value (rejects panels). |
-| `pca_min_scatter` | `0.02` | - | Minimum allowed 3D scattering value (cone bulk requirement). |
+| `pca_max_planarity` | `0.80` | - | Maximum allowed PCA planarity feature value (rejects panels). The code adds 0.1. |
+| `pca_min_scatter` | `0.02` | - | Minimum allowed 3D scattering value (cone bulk requirement). The code multiplies it by 0.3. |
 | `pca_min_verticality` | `0.65` | - | Minimum verticality threshold (alignment along Z-axis). |
 | `rule_min_height` | `0.10` | m | Minimum allowed physical object height. |
 | `rule_max_height` | `0.80` | m | Maximum allowed physical object height (Formula Student large limit). |
@@ -103,8 +103,9 @@ This document lists and defines all ROS 2 parameters used to configure the LiDAR
 | `deskew_use_translation` | `true` | - | If false, only the rotation is compensated. |
 | `imu_topic` | `"/zed/zed_node/imu/data"` | - | IMU sensor subscription topic name. |
 | `imu_frame` | `"zed_imu_link"` | - | TF frame ID of the IMU sensor. |
-| `extrinsic_rotation` | *required* | - | LiDAR to camera rotation, 9 values by rows. Loaded from `extrinsics_file`. |
-| `extrinsic_translation`| *required* | m | LiDAR to camera translation. Loaded from `extrinsics_file`. |
+| `camera_optical_frame` | `"zed_left_camera_frame_optical"` | - | Frame of the camera the extrinsics refer to. |
+| `extrinsic_rotation` | from `extrinsics_file` | - | LiDAR to camera rotation, 9 values by rows. Without launch file: nominal mounting, axes aligned. |
+| `extrinsic_translation`| from `extrinsics_file` | m | LiDAR to camera translation. |
 | `roll_deg` | `0.0` | deg | Manual correction about the LiDAR x axis. Zero after a calibration. |
 | `pitch_deg` | `0.0` | deg | Manual correction about the LiDAR y axis. |
 | `yaw_deg` | `0.0` | deg | Manual correction about the LiDAR z axis. `180.0` for the skidpad bag of 22 March. |

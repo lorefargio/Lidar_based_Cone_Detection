@@ -35,8 +35,8 @@ The `GridClusterer` projects the 3D obstacle points onto a flat 2D grid $`\mathc
 *   **Implementation Specifics**:
     Implemented using a flat `std::vector` to maximize cache localization. To prevent $\mathcal{O}(\text{GridSize})$ initialization overhead, it tracks `occupied_indices` in a dynamic array, ensuring that only occupied cells are cleared between frames. This maintains a strict $\mathcal{O}(N)$ runtime.
 
-### 2.2 Hash-Grid DBSCAN
-Standard DBSCAN requires $\mathcal{O}(N \log N)$ KD-Tree searches. The `DBSCANClusterer` optimizes this by binning points in a pre-allocated 3D sparse spatial hash map, reducing regional query bounds to $\mathcal{O}(1)$.
+### 2.2 Grid DBSCAN
+Standard DBSCAN requires $\mathcal{O}(N \log N)$ KD-Tree searches. The `DBSCANClusterer` optimizes this by binning points in a pre-allocated dense 3D grid with cells of side `dbscan_eps`, reducing regional query bounds to $\mathcal{O}(1)$.
 *   **Mathematical Model**:
     For a given point $`p`$, a neighborhood search is defined as:
     $$
@@ -44,7 +44,7 @@ Standard DBSCAN requires $\mathcal{O}(N \log N)$ KD-Tree searches. The `DBSCANCl
     $$
     Points are classified as **Core Points** if $`|N_{\epsilon}(p)| \geq \text{MinPts}`$. Non-core points within the neighborhood of a core point are boundary points; others are noise.
 *   **Implementation Specifics**:
-    Instead of full radius searches, the neighbor search looks only inside the point's current 3D voxel cell and its 26 immediate spatial neighbors. This avoids construction and balancing overhead of KD-Trees.
+    Instead of full radius searches, the neighbor search looks only inside the point's current 3D voxel cell and its 26 immediate spatial neighbors. This avoids construction and balancing overhead of KD-Trees. The grid covers 30 m in x and y and 2 m in z around the sensor: points outside it are ignored.
 
 ### 2.3 HDBSCAN (simplified)
 The option `hdbscan` uses the mutual reachability distance of HDBSCAN, but it is **not** the complete algorithm: the tree is cut at a fixed distance instead of choosing the clusters by stability.
@@ -55,7 +55,7 @@ The option `hdbscan` uses the mutual reachability distance of HDBSCAN, but it is
     $$
     where $`d_{\text{core}}(p)`$ is the Euclidean distance to its $`k`$-th nearest neighbor. A spanning tree is built on the 8 nearest neighbours of each point, and the edges longer than `hdbscan_max_dist` are removed: the connected components are the clusters.
 *   **Implementation Specifics**:
-    $`d_{\text{core}}`$ is divided by $`1 + \alpha r`$, with $`\alpha`$ = `hdbscan_alpha`, to accommodate the lower density at long range.
+    Both $`d_{\text{core}}`$ and $`d(p, q)`$ are divided by $`1 + \alpha r`$, with $`\alpha`$ = `hdbscan_alpha`, to accommodate the lower density at long range.
 
 ### 2.4 Euclidean Clustering (PCL KD-Tree)
 A standard 3D spatial partitioning algorithm.
@@ -65,18 +65,18 @@ A standard 3D spatial partitioning algorithm.
     \forall p \in \mathcal{C}, \exists q \in \mathcal{C} \mid \|p - q\| \leq d_{\text{tol}}
     $$
 *   **Implementation Specifics**:
-    Leverages `pcl::EuclideanClusterExtraction` backed by a `pcl::search::KdTree`. It represents the baseline for precision but suffers from the $\mathcal{O}(N \log N)$ tree balancing cost.
+    Leverages `pcl::EuclideanClusterExtraction` backed by a `pcl::search::KdTree`. Above 5000 points the obstacles are first reduced with a 4 cm voxel filter, so the clusters have fewer points. It represents the baseline for precision but suffers from the $\mathcal{O}(N \log N)$ tree balancing cost.
 
 ### 2.5 Depth Clustering (Range Image BFS)
 Projects the 3D point cloud into a 2D spherical depth image where rows correspond to the LiDAR's vertical channels (laser rings) and columns correspond to horizontal angle bins.
 *   **Mathematical Model**:
-    Checks the angle $`\beta`$ between two adjacent points in the range image:
+    Checks the angle $`\beta`$ between two nearby points in the range image:
     $$
-    \beta = \arctan2\left(d_2 \sin \Delta\theta, d_1 - d_2 \cos \Delta\theta\right)
+    \beta = \arctan2\left(d_{\min} \sin \Delta\theta, d_{\max} - d_{\min} \cos \Delta\theta\right)
     $$
-    where $`d_1, d_2`$ are the depth values, and $`\Delta\theta`$ is the angular resolution between beams. If $`\beta`$ exceeds a threshold, the points belong to the same physical object.
+    where $`d_{\min}, d_{\max}`$ are the smaller and the larger range, and $`\Delta\theta`$ is the angle between the two beams, computed from the points. If $`\beta`$ exceeds a threshold, the points belong to the same physical object.
 *   **Implementation Specifics**:
-    Executes a fast BFS directly on the spherical image grid. This is highly scale-invariant and extremely fast because it bypasses all 3D spatial index construction.
+    Executes a fast BFS directly on the spherical image grid (one row per ring, 2048 columns), looking up to 2 rows and 5 columns away: at 20 Hz consecutive firings are more than two columns apart. This is highly scale-invariant and extremely fast because it bypasses all 3D spatial index construction.
 
 ### 2.6 Voxel Connected Components
 Bins the obstacles in a 3D voxel grid.

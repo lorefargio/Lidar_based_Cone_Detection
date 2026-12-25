@@ -54,12 +54,12 @@ ros2 launch lidar_perception production_ready.launch.py \
 ```
 
 ### Step 4: Run Benchmarks and Analysis (Optional)
-To run benchmarks and print out the average and worst-case deskewing distortion resolved on your bag files:
+To record the times of every phase and plot by how much the deskewing moves the points (this is not a measure of its quality, see [Benchmarking](docs/benchmarking.md)):
 ```bash
 # Play a bag and write log_profiler/profiler_my_run.json when stopped
 ros2 launch lidar_perception foxglove_replay.launch.py bag:=<bag> profile_name:=my_run
     
-# Once finished, run the Python analysis script to plot results
+# Once finished, plot every run saved in log_profiler/
 python3 src/Lidar_based_Cone_Detection/scripts/plot_deskew_metrics.py
 ```
 
@@ -88,4 +88,5 @@ Detailed theoretical derivations and implementation notes can be found in:
 *   **[Spatial Clustering](docs/clustering.md)**: Grid BFS, DBSCAN, HDBSCAN, Euclidean, Depth-Image, and Voxel CC.
 *   **[Geometric Estimation](docs/estimation.md)**: PCA dimensional checks and classification rules.
 *   **[Parameters Guide](docs/parameters.md)**: Hyperparameter specifications and configurations.
+*   **[Benchmarking](docs/benchmarking.md)**: How to measure latency and quality of the deskewing, with the results.
 *   **[Concurrency, Threading & OpenMP](docs/concurrency_and_parallelism.md)**: Multithreaded ROS node wrapper, asynchronous visualization bridge, and OpenMP loop-level optimizations.

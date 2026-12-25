@@ -30,10 +30,11 @@ Instead of static height limits, A-GLE dynamically updates the height margin ($`
 The `SlopeBasedGroundRemover` segments points by analyzing the local geometric gradient along angular slices.
 
 *   **Mathematical Logic**:
-    The point cloud is partitioned into $`S`$ sectors (e.g. 360 slices). Within each slice, points are sorted by radial distance. A point $`p_j`$ is classified as ground if the slope relative to the last confirmed ground point $`p_{\text{ref}}`$ is below a maximum incline threshold $`\alpha_{\text{max}}`$:
+    The point cloud is partitioned into $`S`$ sectors (e.g. 360 slices). Within each slice, points are sorted by radial distance. A point $`p_j`$ is classified as ground if the slope relative to the last confirmed ground point $`p_{\text{ref}}`$ is below a maximum incline threshold $`\alpha_{\text{max}}`$ (`slope_max_slope`) and the height difference below `slope_max_z_diff`:
     $$
-    \text{Slope } \alpha = \frac{|p_{j,z} - p_{\text{ref},z}|}{\|p_{j,xy} - p_{\text{ref},xy}\|} < \alpha_{\text{max}}
+    \text{Slope } \alpha = \frac{|p_{j,z} - p_{\text{ref},z}|}{\|p_{j,xy} - p_{\text{ref},xy}\|} < \alpha_{\text{max}} \quad \text{and} \quad |p_{j,z} - p_{\text{ref},z}| < \Delta z_{\text{max}}
     $$
+    Within 5 cm of the reference in radius only the height difference counts. Points closer than 0.5 m are always ground, and so are those closer than 3 m and lower than `sensor_z + slope_initial_threshold`.
 *   **Evaluation**:
     *   *Complexity*: $\mathcal{O}(N \log N)$ due to sorting per sector.
     *   *Pros*: Highly effective for finding the sharp transition at the base of the cones.
@@ -53,9 +54,9 @@ The `BinBasedGroundRemover` is a fast grid-discretized segmentation module.
     $$
     z_{\text{min}}(s, b) = \min_{p \in \text{cell}(s, b)} p_z
     $$
-    A point $`p`$ in cell $`(s, b)`$ is segmented as ground if it is close to this minimum and lies below a hard cutoff:
+    A point $`p`$ in cell $`(s, b)`$ is segmented as ground if it is close to this minimum, or if it lies below a hard cutoff:
     $$
-    p \in \mathcal{P}_g \quad \text{if} \quad p_z - z_{\text{min}}(s, b) \leq \text{threshold}_{\text{local}} \quad \text{and} \quad p_z \leq \text{cutoff}_{\text{hard}}
+    p \in \mathcal{P}_g \quad \text{if} \quad p_z - z_{\text{min}}(s, b) \leq \text{threshold}_{\text{local}} \quad \text{or} \quad p_z < \text{cutoff}_{\text{hard}}
     $$
 *   **Evaluation**:
     *   *Complexity*: Strictly $\mathcal{O}(N)$ for cell binning and checking.
